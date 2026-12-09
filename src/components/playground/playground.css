@@ -1,0 +1,543 @@
+/* ---------- CV LaTeX Playground ---------- */
+.pg-page {
+  padding: 40px 0 72px;
+}
+.pg-intro {
+  margin-bottom: 24px;
+}
+.pg-intro h1 {
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  margin-bottom: 8px;
+}
+.pg-intro p {
+  max-width: 640px;
+  margin: 0;
+}
+.pg-wrap {
+  width: min(1440px, 100% - 32px);
+  margin-inline: auto;
+}
+
+.pg {
+  --pg-bg: var(--surface);
+  --pg-panel: var(--bg);
+  --pg-bar: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  height: min(860px, calc(100vh - var(--header-h) - 48px));
+  min-height: 560px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--pg-bg);
+  box-shadow: var(--shadow);
+  font-size: 0.88rem;
+}
+.pg:fullscreen {
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+}
+.pg--loading {
+  align-items: center;
+  justify-content: center;
+}
+
+.pg button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Title bar */
+.pg-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  background: var(--pg-bar);
+  border-bottom: 1px solid var(--line);
+}
+.pg-dots {
+  display: flex;
+  gap: 6px;
+}
+.pg-dots span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+.pg-dots span:nth-child(2) {
+  background: var(--accent);
+}
+.pg-dots span:nth-child(3) {
+  background: var(--primary);
+}
+.pg-title {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.pg-toolbar {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.pg-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.pg-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.pg-btn[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+.pg-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pg-btn--primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary) !important;
+  font-weight: 600;
+}
+.pg-btn--primary:hover:not(:disabled) {
+  background: var(--primary-strong);
+}
+
+/* Body */
+.pg-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.pg-explorer {
+  width: 230px;
+  flex-shrink: 0;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  background: var(--pg-bar);
+  overflow-y: auto;
+}
+.pg-panel-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 4px 6px 8px;
+}
+.pg-section-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 6px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pg-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.pg-file:hover {
+  background: var(--surface);
+}
+.pg-file.is-active {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.pg-file-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.pg-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-dirty {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.pg-empty {
+  font-size: 0.8rem;
+  margin: 0 6px;
+}
+.pg-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pg-versions li {
+  display: flex;
+  align-items: center;
+}
+.pg-version {
+  flex: 1;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.8rem !important;
+}
+.pg-version:hover {
+  background: var(--surface);
+}
+.pg-icon-x {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.1rem !important;
+  line-height: 1;
+  padding: 2px 6px;
+  color: var(--muted) !important;
+}
+.pg-icon-x:hover {
+  color: var(--orange) !important;
+}
+.pg-link {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--primary-strong) !important;
+  font-size: 0.78rem !important;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.pg-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Editor + preview */
+.pg-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pg-mobile-tabs {
+  display: none;
+}
+.pg-split {
+  --split: 50%;
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--split) 6px 1fr;
+  min-height: 0;
+}
+.pg-editor,
+.pg-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: var(--pg-bar);
+  border-bottom: 1px solid var(--line);
+  min-height: 36px;
+}
+.pg-tab-name {
+  font-weight: 600;
+}
+.pg-tab-meta {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.pg-editor-host,
+.pg-preview-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--pg-panel);
+}
+.pg-preview-host iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #525659;
+}
+.pg-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+.pg-overlay {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+}
+.pg-splitter {
+  background: var(--line);
+  cursor: col-resize;
+  transition: background-color 0.2s;
+}
+.pg-splitter:hover,
+.pg-splitter:focus-visible {
+  background: var(--primary);
+}
+body.pg-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+body.pg-dragging iframe {
+  pointer-events: none;
+}
+
+/* Terminal */
+.pg-terminal {
+  height: 150px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--pg-panel);
+  padding: 6px 8px 0;
+}
+.pg-logs {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 8px;
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+}
+.pg-logs li {
+  display: flex;
+  gap: 10px;
+  padding: 2px 0;
+  color: var(--muted);
+}
+.pg-logs time {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+.pg-logs li[data-level="success"] {
+  color: var(--primary-strong);
+}
+.pg-logs li[data-level="warn"] {
+  color: var(--accent);
+}
+.pg-logs li[data-level="error"] {
+  color: var(--orange);
+}
+.pg-log-link {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  font-family: inherit !important;
+  color: inherit !important;
+}
+
+/* Status bar */
+.pg-statusbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 4px 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.76rem;
+}
+.pg-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.pg-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pg-status[data-status="compiling"] .pg-status-dot {
+  background: var(--accent);
+  animation: blink 1s steps(1) infinite;
+}
+.pg-status[data-status="error"] .pg-status-dot {
+  background: var(--orange);
+}
+.pg-status-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit !important;
+  font-size: inherit !important;
+}
+.pg-status-btn:hover {
+  text-decoration: underline;
+}
+.pg-status-warn {
+  color: var(--accent);
+  font-weight: 600;
+}
+[data-theme="light"] .pg-status-warn {
+  color: #fff3c4;
+}
+.pg-spacer {
+  flex: 1;
+}
+
+/* Command palette */
+.pg-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+  background: rgba(3, 12, 16, 0.45);
+}
+.pg-palette {
+  width: min(560px, 92vw);
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.pg-palette-input {
+  width: 100%;
+  padding: 14px 16px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+.pg-palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.pg-palette-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--text);
+}
+.pg-palette-list li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.pg-palette-list kbd {
+  font-family: inherit;
+  font-size: 0.75rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.pg-palette-empty {
+  padding: 16px;
+  margin: 0;
+}
+
+/* Small screens: editor and preview become tabs */
+@media (max-width: 900px) {
+  .pg {
+    height: calc(100vh - var(--header-h) - 24px);
+  }
+  .pg-title {
+    display: none;
+  }
+  .pg-explorer {
+    position: absolute;
+    z-index: 5;
+    height: calc(100% - 2px);
+    box-shadow: var(--shadow);
+  }
+  .pg-body {
+    position: relative;
+  }
+  .pg-mobile-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    background: var(--pg-bar);
+  }
+  .pg-mobile-tabs button {
+    flex: 1;
+    padding: 9px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .pg-mobile-tabs button[aria-selected="true"] {
+    border-bottom-color: var(--accent);
+    color: var(--primary-strong);
+    font-weight: 600;
+  }
+  .pg-split {
+    grid-template-columns: 1fr;
+  }
+  .pg-splitter {
+    display: none;
+  }
+  .pg[data-tab="editor"] .pg-preview,
+  .pg[data-tab="preview"] .pg-editor {
+    display: none;
+  }
+  .pg-terminal {
+    height: 110px;
+  }
+}
