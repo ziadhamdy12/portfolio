@@ -154,6 +154,9 @@ export default function HomePage() {
         </div>
       </HomeIntro>
 
+      {/* ---------- Projects ---------- */}
+      <ProjectDeck limit={6} headingLevel="h2" moreHref="/projects" />
+
       {/* ---------- What do I help ---------- */}
       <section className="section" id="services">
         <div className="container help-grid">
@@ -232,9 +235,6 @@ export default function HomePage() {
           <SkillGroups />
         </div>
       </section>
-
-      {/* ---------- Projects ---------- */}
-      <ProjectDeck limit={6} headingLevel="h2" moreHref="/projects" />
 
       {/* ---------- Contact ---------- */}
       <section className="section" id="contact">

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { projectFilters, projects, type ProjectCategory } from "@/lib/site";
 import { IconClose } from "./icons";
 
@@ -13,23 +13,48 @@ function storeName(url: string) {
   return url.includes("apps.apple.com") ? "App Store" : "Google Play";
 }
 
-// Small deterministic "random" so the pile looks scattered but never jumps.
-function scatter(i: number) {
-  return {
-    x: (((i * 53) % 11) - 5) * 16,
-    y: (((i * 29) % 7) - 3) * 12,
-    rot: (((i * 37) % 13) - 6) * 1.7,
-  };
+// When each card starts leaving the shape (0..0.45), in a shuffled order.
+const delayOf = (i: number) => (((i * 7 + 3) % 10) / 10) * 0.45;
+
+type Pose = { x: number; y: number; rot: number; scale: number };
+type Shape = "fan" | "heart" | "spiral";
+const SHAPES: Shape[] = ["fan", "heart", "spiral"];
+
+/**
+ * Where card i of n sits in the collapsed shape, relative to the shape's
+ * center. `size` is roughly the shape's radius in px.
+ */
+function shapePose(shape: Shape, i: number, n: number, size: number): Pose {
+  const u = n > 1 ? i / (n - 1) : 0.5;
+  if (shape === "fan") {
+    // A hand of playing cards, fanned out from a point below.
+    const a = ((u - 0.5) * Math.min(110, 18 * n) * Math.PI) / 180;
+    return { x: Math.sin(a) * size, y: (1 - Math.cos(a)) * size - size * 0.15, rot: (a * 180) / Math.PI, scale: 0.4 };
+  }
+  if (shape === "heart") {
+    // Classic parametric heart curve, cards tilted along the outline.
+    const t = (i / n) * Math.PI * 2 + Math.PI;
+    const k = size / 17;
+    const x = 16 * Math.sin(t) ** 3 * k;
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * k;
+    return { x, y: y - k * 2, rot: (Math.sin(t) * 25), scale: n > 8 ? 0.3 : 0.36 };
+  }
+  // Spiral: a little whirlpool winding outward.
+  const angle = i * 0.85;
+  const r = size * (0.12 + 0.88 * Math.sqrt(u));
+  return { x: Math.cos(angle) * r, y: Math.sin(angle) * r * 0.8, rot: (angle * 180) / Math.PI + 90, scale: 0.34 };
 }
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
- * Scroll-driven project deck: the projects start as a tilted pile, and as the
- * page scrolls each one lifts out to a large centered card, then flies away.
- * With reduced motion the CSS lays the same cards out as a plain grid.
+ * Projects grid that starts collapsed into a playful shape (a fanned hand of
+ * cards, a heart or a spiral, picked at random). As the section scrolls into
+ * view the cards fly out in a random order and land in their grid cells;
+ * scrolling back up collapses them into the shape again. The cards are laid out
+ * by CSS grid; the script only adds a transform pulling each one into the pile.
+ * With reduced motion no transform is applied, so it is a plain grid.
  */
 export function ProjectDeck({
   limit,
@@ -41,16 +66,14 @@ export function ProjectDeck({
   limit?: number;
   headingLevel?: "h1" | "h2";
   id?: string;
-  /** When set, a "View all projects" link appears under the deck. */
+  /** When set, a "View all projects" link appears under the grid. */
   moreHref?: string;
 } = {}) {
   const Heading = headingLevel;
   const titleId = `${id}-title`;
   const [filter, setFilter] = useState<Filter>("All");
   const [preview, setPreview] = useState<Project | null>(null);
-  const [current, setCurrent] = useState(0);
-  const sectionRef = useRef<HTMLElement>(null);
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const gridRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const list = useMemo(
@@ -58,68 +81,52 @@ export function ProjectDeck({
     [filter, limit]
   );
 
-  // Map scroll position inside the section to a card transform per card.
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+    const grid = gridRef.current;
+    if (!grid) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const n = list.length;
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(".deck-card"));
     let frame = 0;
-    let lastCurrent = -1;
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
 
     function update() {
       frame = 0;
-      const rect = section!.getBoundingClientRect();
-      const total = section!.offsetHeight - window.innerHeight;
-      const s = total > 0 ? clamp(-rect.top / total) : 0;
-      const p = -0.4 + s * (n - 0.05);
       const vh = window.innerHeight;
+      const top = grid!.getBoundingClientRect().top;
+      // Spreading starts once the grid's top has scrolled up to 30% of the
+      // viewport, or from where it sits at the top of the page if that is higher
+      // (the projects page), so the whole shape is on screen first. Worked out
+      // from the grid's page position each time, so it stays right after a
+      // resize or phone rotation and does not reset when the filter changes.
+      const pageTop = top + window.scrollY;
+      const startTop = clamp(pageTop, vh * 0.12, vh * 0.3);
+      const p = clamp((startTop - top) / (vh * 0.55));
 
-      const active = clamp(Math.round(p - 0.35), 0, n - 1);
-      if (active !== lastCurrent) {
-        lastCurrent = active;
-        setCurrent(active);
-      }
+      // The pile follows the middle of the screen, kept inside the grid area.
+      const half = (cards[0]?.offsetHeight ?? 0) / 2;
+      const pileX = grid!.clientWidth / 2;
+      const size = Math.min(window.innerWidth * 0.34, vh * 0.3, 360);
+      const minY = size * 1.05;
+      const pileY = clamp(vh * 0.52 - top, minY, Math.max(minY, grid!.clientHeight - half));
 
-      cardRefs.current.forEach((card, i) => {
-        if (!card) return;
-        const t = p - i;
-        const { x, y, rot } = scatter(i);
-        // Pile pose: tilted back, scattered, pushed into depth by how far away it is.
-        const k = Math.max(0, -t);
-        const pile = { x, y: y + vh * 0.1, z: -k * 34, rx: 50, rz: rot, s: 0.74, o: clamp(8 - k) };
-        const center = { x: 0, y: 0, z: 0, rx: 0, rz: 0, s: 1, o: 1 };
-
-        let f;
-        let live = false;
-        if (t <= -0.4) {
-          f = pile;
-        } else if (t < 0.1) {
-          const e = ease((t + 0.4) / 0.5);
-          f = {
-            x: lerp(pile.x, 0, e),
-            y: lerp(pile.y, 0, e),
-            z: lerp(pile.z, 0, e),
-            rx: lerp(pile.rx, 0, e),
-            rz: lerp(pile.rz, 0, e),
-            s: lerp(pile.s, 1, e),
-            o: 1,
-          };
-          live = e > 0.85;
-        } else if (t <= 0.6) {
-          f = center;
-          live = true;
-        } else {
-          const e = clamp((t - 0.6) / 0.4);
-          const ee = e * e;
-          f = { x: ee * -40, y: -ee * vh * 1.15, z: 0, rx: ee * 18, rz: ee * -9, s: 1, o: 1 - clamp((e - 0.7) / 0.3) };
+      cards.forEach((card, i) => {
+        const { x, y, rot, scale } = shapePose(shape, i, cards.length, size);
+        const delay = delayOf(i);
+        const e = ease(clamp((p - delay) / 0.55));
+        const k = 1 - e;
+        if (k < 0.001) {
+          card.style.transform = "";
+          card.dataset.live = "true";
+          return;
         }
-
-        card.style.transform = `translate3d(${f.x}px, ${f.y}px, ${f.z}px) rotateX(${f.rx}deg) rotateZ(${f.rz}deg) scale(${f.s})`;
-        card.style.opacity = String(f.o);
-        card.style.visibility = f.o <= 0.01 ? "hidden" : "visible";
-        card.dataset.live = String(live);
+        const cx = card.offsetLeft + card.offsetWidth / 2;
+        const cy = card.offsetTop + card.offsetHeight / 2;
+        const dx = (pileX - cx + x) * k;
+        const dy = (pileY - cy + y) * k;
+        card.style.transform =
+          `translate3d(${dx}px, ${dy}px, 0) rotateZ(${rot * k}deg) scale(${1 - (1 - scale) * k})`;
+        card.dataset.live = String(e > 0.9);
       });
     }
 
@@ -127,24 +134,18 @@ export function ProjectDeck({
       if (!frame) frame = requestAnimationFrame(update);
     };
     update();
+    grid.dataset.pile = "ready";
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      cards.forEach((card) => {
+        card.style.transform = "";
+      });
     };
   }, [list]);
-
-  // Keyboard users: focusing a card scrolls the page to where it is centered.
-  function scrollToCard(i: number) {
-    const section = sectionRef.current;
-    if (!section || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const total = section.offsetHeight - window.innerHeight;
-    const s = clamp((i + 0.75) / (list.length - 0.05));
-    const top = section.getBoundingClientRect().top + window.scrollY + s * total;
-    if (Math.abs(window.scrollY - top) > 4) window.scrollTo({ top, behavior: "instant" });
-  }
 
   function openPreview(project: Project) {
     setPreview(project);
@@ -152,146 +153,120 @@ export function ProjectDeck({
   }
 
   return (
-    <section
-      ref={sectionRef}
-      id={id}
-      className="deck"
-      style={{ "--count": list.length } as CSSProperties}
-      aria-labelledby={titleId}
-    >
-      <div className="deck__stage">
-        <div className="deck__head container">
-          <Heading id={titleId} className="deck__title">
-            Projects
-          </Heading>
-          <div className="filters deck__filters" role="group" aria-label="Filter projects by category">
-            {projectFilters.map((f) => (
-              <button
-                key={f}
-                type="button"
-                className="filter-btn"
-                aria-pressed={filter === f}
-                onClick={() => {
-                  setFilter(f);
-                  sectionRef.current?.scrollIntoView({ behavior: "instant" });
-                }}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="deck__cards">
-          {list.map((project, i) => {
-            const number = String(projects.indexOf(project) + 1).padStart(2, "0");
-            return (
-              <div
-                key={project.title}
-                ref={(el) => {
-                  cardRefs.current[i] = el;
-                }}
-                className="deck-card"
-                style={{ zIndex: list.length - i }}
-                onFocus={() => scrollToCard(i)}
-                onPointerMove={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-                  e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-                }}
-              >
-                <div className="deck-card__media">
-                  {project.image ? (
-                    <>
-                      <Image src={project.image} alt="" aria-hidden="true" fill sizes="200px" className="deck-card__blur" />
-                      <Image
-                        src={project.image}
-                        alt={`${project.title} preview`}
-                        fill
-                        sizes="(max-width: 900px) 90vw, 960px"
-                        className="deck-card__img"
-                      />
-                    </>
-                  ) : (
-                    <span className="deck-card__placeholder">{project.title}</span>
-                  )}
-                </div>
-
-                {/* Whole-card click target: the store link, or the preview when there is none. */}
-                {project.url ? (
-                  <a
-                    className="deck-card__hit"
-                    href={project.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Explore ${project.title} on ${storeName(project.url)} (opens in a new tab)`}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="deck-card__hit"
-                    aria-label={`Explore ${project.title}`}
-                    onClick={() => openPreview(project)}
-                  />
-                )}
-
-                <div className="deck-card__info">
-                  <span className="deck-card__num">{number}</span>
-                  <div>
-                    <h2 dir="auto">{project.title}</h2>
-                    <span className="deck-card__tag">{project.category}</span>
-                  </div>
-                  <div className="deck-card__actions">
-                    {project.url && (
-                      <a
-                        className="deck-card__btn"
-                        href={project.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${project.title} on ${storeName(project.url)}`}
-                        title={`Open on ${storeName(project.url)}`}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-                        </svg>
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      className="deck-card__btn"
-                      onClick={() => openPreview(project)}
-                      aria-label={`Preview ${project.title}`}
-                      title="Preview"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <span className="deck-card__explore" aria-hidden="true">
-                  Explore
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="deck__meta container">
-          <span aria-hidden="true">
-            <strong>{String(current + 1).padStart(2, "0")}</strong> / {String(list.length).padStart(2, "0")}
-          </span>
-          {moreHref && (
-            <Link href={moreHref} className="btn btn--primary deck__more">
-              View all {projects.length} projects →
-            </Link>
-          )}
-          <span className="deck__hint" aria-hidden="true">
-            Scroll to explore
-          </span>
+    <section id={id} className="deck" aria-labelledby={titleId}>
+      <div className="deck__head container">
+        <Heading id={titleId} className="deck__title">
+          Projects
+        </Heading>
+        <div className="filters deck__filters" role="group" aria-label="Filter projects by category">
+          {projectFilters.map((f) => (
+            <button key={f} type="button" className="filter-btn" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {f}
+            </button>
+          ))}
         </div>
       </div>
+
+      <div ref={gridRef} className="deck__grid" data-pile="pending">
+        {list.map((project, i) => {
+          const number = String(projects.indexOf(project) + 1).padStart(2, "0");
+          return (
+            <div
+              key={project.title}
+              className="deck-card"
+              data-live="true"
+              style={{ zIndex: list.length - i }}
+              onPointerMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+                e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+              }}
+            >
+              <div className="deck-card__media">
+                {project.image ? (
+                  <>
+                    <Image src={project.image} alt="" aria-hidden="true" fill sizes="160px" className="deck-card__blur" />
+                    <Image
+                      src={project.image}
+                      alt={`${project.title} preview`}
+                      fill
+                      sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 420px"
+                      className="deck-card__img"
+                    />
+                  </>
+                ) : (
+                  <span className="deck-card__placeholder">{project.title}</span>
+                )}
+              </div>
+
+              {/* Whole-card click target: the store link, or the preview when there is none. */}
+              {project.url ? (
+                <a
+                  className="deck-card__hit"
+                  href={project.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Explore ${project.title} on ${storeName(project.url)} (opens in a new tab)`}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="deck-card__hit"
+                  aria-label={`Explore ${project.title}`}
+                  onClick={() => openPreview(project)}
+                />
+              )}
+
+              <div className="deck-card__info">
+                <span className="deck-card__num">{number}</span>
+                <div>
+                  <h3 dir="auto">{project.title}</h3>
+                  <span className="deck-card__tag">{project.category}</span>
+                </div>
+                <div className="deck-card__actions">
+                  {project.url && (
+                    <a
+                      className="deck-card__btn"
+                      href={project.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open ${project.title} on ${storeName(project.url)}`}
+                      title={`Open on ${storeName(project.url)}`}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                      </svg>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="deck-card__btn"
+                    onClick={() => openPreview(project)}
+                    aria-label={`Preview ${project.title}`}
+                    title="Preview"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <span className="deck-card__explore" aria-hidden="true">
+                Explore
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {moreHref && (
+        <div className="deck__more-wrap">
+          <Link href={moreHref} className="btn btn--primary">
+            View all {projects.length} projects →
+          </Link>
+        </div>
+      )}
 
       <dialog
         ref={dialogRef}

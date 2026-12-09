@@ -35,10 +35,15 @@ export function Typewriter({ words, typeSpeed = 70, deleteSpeed = 40, pause = 16
     return () => clearTimeout(timer);
   }, [text, deleting, index, words, typeSpeed, deleteSpeed, pause]);
 
+  // Screen readers get the full list once; the letter-by-letter animation is
+  // hidden from them so it is not announced on every keystroke.
   return (
-    <span aria-live="polite">
-      {text}
-      <span className="typed-cursor" aria-hidden="true" />
-    </span>
+    <>
+      <span className="sr-only">{words.join(", ")}</span>
+      <span aria-hidden="true">
+        {text}
+        <span className="typed-cursor" />
+      </span>
+    </>
   );
 }

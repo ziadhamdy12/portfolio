@@ -48,10 +48,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f6f0" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-  ],
+  // Matches the default (dark) theme; themeScript and the header toggle update
+  // it when the light theme is in use, so the browser bar follows the site.
+  themeColor: "#000000",
 };
 
 // Structured data so search engines understand who the site is about.
@@ -68,7 +67,7 @@ const personJsonLd = {
 };
 
 // Runs before first paint so the saved theme never flashes. Dark is the default.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark'){t='dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark'){t='dark';}document.documentElement.setAttribute('data-theme',t);if(t==='light'){document.addEventListener('DOMContentLoaded',function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f7f6f0');});}}catch(e){}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

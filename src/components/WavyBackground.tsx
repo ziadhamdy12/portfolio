@@ -49,9 +49,9 @@ export function WavyBackground() {
       ctx!.strokeStyle = stroke;
       ctx!.lineWidth = 1;
 
-      pointer.x += (target.x - pointer.x) * 0.12;
-      pointer.y += (target.y - pointer.y) * 0.12;
-      pointer.strength += ((target.active ? 1 : 0) - pointer.strength) * 0.06;
+      pointer.x += (target.x - pointer.x) * 0.22;
+      pointer.y += (target.y - pointer.y) * 0.22;
+      pointer.strength += ((target.active ? 1 : 0) - pointer.strength) * 0.11;
 
       const time = t * 0.00025;
       const lines = Math.ceil(width / SPACING) + 4;
@@ -83,8 +83,14 @@ export function WavyBackground() {
       }
     }
 
+    // The ripple is slow, so 30fps looks the same as 60 and halves the work
+    // (and battery use on phones).
+    let last = 0;
     function loop(t: number) {
-      draw(t);
+      if (t - last >= 32) {
+        last = t;
+        draw(t);
+      }
       frame = requestAnimationFrame(loop);
     }
 

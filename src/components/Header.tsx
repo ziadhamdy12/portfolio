@@ -31,6 +31,7 @@ export function Header() {
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#000000" : "#f7f6f0");
     try {
       localStorage.setItem("theme", next);
     } catch {

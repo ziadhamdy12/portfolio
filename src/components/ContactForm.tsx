@@ -51,6 +51,16 @@ export function ContactForm() {
         <label htmlFor="message">Message</label>
         <textarea id="message" name="message" required />
       </div>
+      {/* Spam trap: hidden from people, filled in by bots. Formspree discards
+          any submission where _gotcha has a value. */}
+      <input
+        type="text"
+        name="_gotcha"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+      />
       <button type="submit" className="btn btn--primary" disabled={sending}>
         {sending ? "Sending..." : "Send Message"}
       </button>
