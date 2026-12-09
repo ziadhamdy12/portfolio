@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { ExperienceTimeline } from "@/components/ExperienceTimeline";
 import { AnimatedName, HomeIntro } from "@/components/HomeIntro";
 import { Marquee } from "@/components/Marquee";
-import { ProjectsGrid } from "@/components/ProjectsGrid";
+import { ProjectDeck } from "@/components/ProjectDeck";
 import { Reveal } from "@/components/Reveal";
 import { SkillBar } from "@/components/SkillBar";
 import { SkillGroups } from "@/components/SkillGroups";
@@ -234,18 +234,7 @@ export default function HomePage() {
       </section>
 
       {/* ---------- Projects ---------- */}
-      <section className="section section--alt" id="projects">
-        <div className="container">
-          <Reveal>
-            <span className="eyebrow">Selected work</span>
-            <h2 className="section-title">Projects</h2>
-            <p className="section-lead">
-              Apps delivered across food, finance, and e-learning. Cards with a store badge open the live listing.
-            </p>
-          </Reveal>
-          <ProjectsGrid pageSize={6} />
-        </div>
-      </section>
+      <ProjectDeck limit={6} headingLevel="h2" moreHref="/projects" />
 
       {/* ---------- Contact ---------- */}
       <section className="section" id="contact">
