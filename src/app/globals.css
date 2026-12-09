@@ -1748,6 +1748,13 @@ html {
   font-size: 0.9rem;
   background: color-mix(in srgb, var(--surface) 70%, transparent);
 }
+/* Restate the selected state: the rule above is more specific than the base
+   .filter-btn[aria-pressed] rule and was turning the selected button white. */
+.deck__filters .filter-btn[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
 .deck__grid {
   position: relative;
   width: min(1320px, 100% - 40px);
