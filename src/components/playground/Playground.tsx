@@ -1,6 +1,5 @@
 "use client";
 
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
 import {
   useCallback,
   useEffect,
@@ -13,10 +12,9 @@ import {
 } from "react";
 import { CV_FILE_NAME, CV_TEMPLATE } from "@/lib/cv-template";
 import { CommandPalette, type Command } from "./CommandPalette";
+import MonacoEditor, { type CodeEditor, type MonacoApi } from "./MonacoEditor";
 import { parseLatexErrors, registerLatex, type LatexError } from "./latex-language";
 
-type CodeEditor = Parameters<OnMount>[0];
-type MonacoApi = Parameters<OnMount>[1];
 
 type Status = "idle" | "compiling" | "ready" | "error";
 type LogLevel = "info" | "success" | "warn" | "error";
@@ -436,9 +434,9 @@ export default function Playground() {
   );
 
   // ---------- Editor ----------
-  const beforeMount: BeforeMount = (monaco) => registerLatex(monaco);
+  const beforeMount = (monaco: MonacoApi) => registerLatex(monaco);
 
-  const onMount: OnMount = (editor, monaco) => {
+  const onMount = (editor: CodeEditor, monaco: MonacoApi) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
     editor.onDidChangeCursorPosition((e) =>
@@ -449,6 +447,11 @@ export default function Playground() {
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () =>
       actionsRef.current.openPalette()
     );
+    // The editor is disposed whenever the route is hidden; drop the stale refs.
+    return () => {
+      if (editorRef.current === editor) editorRef.current = null;
+      if (monacoRef.current === monaco) monacoRef.current = null;
+    };
   };
 
   // ---------- Resizable split ----------
@@ -639,13 +642,13 @@ export default function Playground() {
                 {isDirty && <span className="pg-dirty" title="Changes not rendered yet" />}
               </div>
               <div className="pg-editor-host">
-                <Editor
+                <MonacoEditor
                   language="latex"
                   value={source}
                   theme={editorTheme}
                   beforeMount={beforeMount}
                   onMount={onMount}
-                  onChange={(value) => setSource(value ?? "")}
+                  onChange={setSource}
                   loading={<div className="pg-placeholder">Loading editor…</div>}
                   options={{
                     minimap: { enabled: false },
